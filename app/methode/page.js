@@ -1,0 +1,20 @@
+const STEPS = [
+  ['Marchés', '« Les deux équipes marquent – Oui » (cote 1,55–2,10) et « moins de 3,5 buts » (cote 1,35–2,40).'],
+  ['Notre modèle', 'Buts attendus calculés à partir des moyennes domicile/extérieur des deux équipes (loi de Poisson). Il faut au moins 65 %.'],
+  ['Le marché', 'Probabilité moyenne des bookmakers, sans leur marge. Notre modèle et le marché ne doivent pas s’écarter de plus de 15 points.'],
+  ['Value', 'La moyenne des deux doit dépasser d’au moins 5 points la probabilité supposée par la meilleure cote (1 ÷ cote).'],
+  ['Coupon', '2 matchs, cote totale 2,2 à 3,0. Si rien ne passe : pas de coupon.'],
+  ['Mise', '2 % de la bankroll actuelle. Pause si elle baisse de 20 %. On ne juge qu’après 30 coupons.'],
+];
+
+export default function Methode() {
+  return (
+    <main className="pg">
+      <h2>La méthode</h2>
+      {STEPS.map(([t, d], i) => (
+        <div className="step" key={t}><b className="n">{i + 1}</b><div><b>{t}</b><br />{d}</div></div>
+      ))}
+      <p className="sub">Données : API-Football. Coupon du jour à 9h45, coupon du moment vers 11h, 14h, 17h et 20h, résultats cochés à 8h15. Aucun pronostic n’est garanti.</p>
+    </main>
+  );
+}

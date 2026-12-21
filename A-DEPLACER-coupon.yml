@@ -1,0 +1,39 @@
+name: Coupon du jour
+
+# Heures en UTC (= heure de Ouagadougou). GitHub peut décaler un passage de quelques minutes.
+on:
+  schedule:
+    - cron: '15 8 * * *'          # 08h15 : résultats de la veille
+    - cron: '45 9 * * *'          # 09h45 : coupon du jour
+    - cron: '7 11,14,17,20 * * *' # coupon du moment
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'morning, moment ou results'
+        required: true
+        default: 'morning'
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Choisir la tâche
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "job=${{ github.event.inputs.job }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "15 8 * * *" ]; then echo "job=results" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "45 9 * * *" ]; then echo "job=morning" >> $GITHUB_OUTPUT
+          else echo "job=moment" >> $GITHUB_OUTPUT; fi
+      - name: Lancer
+        run: node scripts/${{ steps.pick.outputs.job }}.mjs
