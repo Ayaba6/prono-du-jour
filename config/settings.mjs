@@ -53,9 +53,9 @@ export const MARKETS = {
 };
 
 export const RULES = {
-  minModel: 0.65,        // probabilité minimale de notre modèle
+  minModel: 0.65,        // probabilité minimale du modèle BRUT (avant correction)
   maxGap: 0.15,          // écart max entre notre modèle et le marché
-  minValue: 0.05,        // value minimale : proba moyenne − 1/cote
+  minValue: 0.02,        // value minimale : moyenne(modèle CORRIGÉ, marché) − 1/cote (validé par backtest)
   couponMin: 2.2,        // cote totale minimale du coupon
   couponMax: 3.0,        // cote totale maximale du coupon
   firstKickoffHour: 12,  // coupon du matin : matchs à partir de 12h00
@@ -64,5 +64,9 @@ export const RULES = {
   stake: 200,            // mise affichée (FCFA)
   singleMin: 1.70,       // pari simple (si aucune paire) : cote minimale
   singleMax: 2.40,       // pari simple : cote maximale
-  singleMinValue: 0.07,  // pari simple : value minimale (plus exigeant)
+  singleMinValue: 0.05,  // pari simple : value minimale (plus exigeant)
 };
+
+// Correction du modèle (« calibration ») mesurée par backtest sur 14 478 matchs (2023-2026) :
+// pour chaque marché, [probabilités annoncées par le modèle], [taux réellement observés].
+export const CALIBRATION = {"btts": [[0.33, 0.379, 0.429, 0.476, 0.525, 0.573, 0.622, 0.67, 0.719], [0.518, 0.518, 0.518, 0.521, 0.548, 0.557, 0.585, 0.604, 0.607]], "o25": [[0.328, 0.377, 0.426, 0.476, 0.524, 0.574, 0.623, 0.672, 0.721, 0.771], [0.456, 0.457, 0.481, 0.503, 0.515, 0.554, 0.588, 0.623, 0.649, 0.649]], "u25": [[0.328, 0.377, 0.426, 0.476, 0.524, 0.574, 0.623, 0.672, 0.72, 0.767], [0.377, 0.412, 0.446, 0.485, 0.497, 0.519, 0.543, 0.544, 0.565, 0.565]], "u35": [[0.43, 0.478, 0.527, 0.576, 0.628, 0.677, 0.725, 0.774, 0.822, 0.87, 0.917], [0.642, 0.642, 0.642, 0.642, 0.653, 0.689, 0.714, 0.76, 0.76, 0.789, 0.789]]};

@@ -1,6 +1,6 @@
 // Passage du matin : récupère les matchs du jour, calcule les candidats et le coupon du jour.
 import {
-  api, apiCalls, sbUpsert, telegram, localDate, localHour, expectedGoals, modelProbs, oddsInfo,
+  api, apiCalls, sbUpsert, telegram, localDate, localHour, expectedGoals, modelProbs, oddsInfo, calibrate,
   decide, bestCoupon, selectionOf, couponMessage, LEAGUES, RULES, MARKETS,
 } from './lib.mjs';
 
@@ -28,12 +28,12 @@ for (const f of upcoming) {
   if (!xg) continue;
   const probs = modelProbs(xg), oi = oddsInfo(odds);
   for (const market of Object.keys(MARKETS)) {
-    const p_model = probs[market], p_market = oi[market].market, best_odd = oi[market].best;
+    const p_raw = probs[market], p_model = calibrate(market, p_raw, probs), p_market = oi[market].market, best_odd = oi[market].best;
     const p_avg = p_market !== null ? (p_model + p_market) / 2 : p_model;
     const c = {
       id: `${id}_${market}`, date: today, fixture_id: id, kickoff: f.fixture.date,
       league: LEAGUES[f.league.id], home: f.teams.home.name, away: f.teams.away.name, market,
-      p_model: +p_model.toFixed(3), p_market: p_market !== null ? +p_market.toFixed(3) : null, p_avg: +p_avg.toFixed(3),
+      p_raw, p_model: +p_model.toFixed(3), p_market: p_market !== null ? +p_market.toFixed(3) : null, p_avg: +p_avg.toFixed(3),
       best_odd, bookmaker: oi[market].bk, value: best_odd ? +(p_avg - 1 / best_odd).toFixed(3) : null,
       xg_home: +xg.lh.toFixed(2), xg_away: +xg.la.toFixed(2),
     };
@@ -42,7 +42,7 @@ for (const f of upcoming) {
   }
 }
 
-await sbUpsert('candidates', cands.map(c => ({ ...c, result: null })));
+await sbUpsert('candidates', cands.map(({ p_raw, ...c }) => ({ ...c, result: null })));
 
 const coupon = bestCoupon(cands);
 await sbUpsert('coupons', [{

@@ -1,4 +1,4 @@
-import { LEAGUES, MARKETS, RULES, TIMEZONE } from '../config/settings.mjs';
+import { LEAGUES, MARKETS, RULES, TIMEZONE, CALIBRATION } from '../config/settings.mjs';
 
 const env = (k, req = true) => {
   const v = process.env[k];
@@ -95,6 +95,18 @@ export function modelProbs({ lh, la }) {
   };
 }
 
+// ---------- Correction du modèle (calibration) ----------
+function interp(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  return ys[ys.length - 1];
+}
+export function calibrate(market, raw, probs) {
+  if (market === 'btts_no') return 1 - interp(probs.btts, ...CALIBRATION.btts);
+  return CALIBRATION[market] ? interp(raw, ...CALIBRATION[market]) : raw;
+}
+
 // ---------- Cotes : meilleure cote + probabilité « marché » sans marge ----------
 export function oddsInfo(oddsResp) {
   const out = Object.fromEntries(Object.keys(MARKETS).map(k => [k, { best: null, bk: null, fair: [] }]));
@@ -125,13 +137,13 @@ export function oddsInfo(oddsResp) {
 export function decide(c) {
   const m = MARKETS[c.market];
   const pct = x => Math.round(x * 100) + ' %';
+  const raw = c.p_raw ?? c.p_model;
   if (!c.best_odd) return ['Écarté', 'Pas de cote disponible.'];
   if (c.best_odd < m.minOdd || c.best_odd > m.maxOdd) return ['Écarté', `Cote ${c.best_odd} hors plage (${m.minOdd}–${m.maxOdd}).`];
-  if (c.p_model < RULES.minModel && c.best_odd < 1.9) return ['Écarté', `Notre modèle sous 65 % (${pct(c.p_model)}).`];
-  if (c.p_model < 0.55) return ['Écarté', `Notre modèle sous 55 % (${pct(c.p_model)}).`];
-  if (c.p_market !== null && Math.abs(c.p_model - c.p_market) > RULES.maxGap) return ['Écarté', `Désaccord modèle ${pct(c.p_model)} / marché ${pct(c.p_market)}.`];
-  if (c.value < RULES.minValue) return ['Écarté', `Value insuffisante (${c.value >= 0 ? '+' : ''}${Math.round(c.value * 100)} points).`];
-  return ['Retenu', `Modèle ${pct(c.p_model)}, marché ${c.p_market !== null ? pct(c.p_market) : '–'}, meilleure cote ${c.best_odd} (${c.bookmaker}) : value +${Math.round(c.value * 100)} points.`];
+  if (raw < RULES.minModel) return ['Écarté', `Modèle sous 65 % (${pct(raw)}).`];
+  if (c.p_market !== null && Math.abs(raw - c.p_market) > RULES.maxGap) return ['Écarté', `Désaccord modèle ${pct(raw)} / marché ${pct(c.p_market)}.`];
+  if (c.value < RULES.minValue) return ['Écarté', `Value insuffisante (${c.value >= 0 ? '+' : ''}${Math.round(c.value * 100)} points, modèle corrigé ${pct(c.p_model)}).`];
+  return ['Retenu', `Modèle ${pct(raw)} (corrigé ${pct(c.p_model)}), marché ${c.p_market !== null ? pct(c.p_market) : '–'}, meilleure cote ${c.best_odd} (${c.bookmaker}) : value +${Math.round(c.value * 100)} points.`];
 }
 
 // ---------- Construction du coupon ----------

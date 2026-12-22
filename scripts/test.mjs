@@ -1,6 +1,6 @@
 // Tests rapides de la logique (sans réseau) : npm test
 import assert from 'node:assert';
-import { pUnderOrEqual, modelProbs, oddsInfo, decide, bestCoupon, expectedGoals, couponMessage } from './lib.mjs';
+import { calibrate, pUnderOrEqual, modelProbs, oddsInfo, decide, bestCoupon, expectedGoals, couponMessage } from './lib.mjs';
 
 assert(Math.abs(pUnderOrEqual(3, 2.0) - 0.857) < 0.002, 'Poisson');
 const xg = expectedGoals({ teams: {
@@ -32,7 +32,11 @@ const best = bestCoupon(cs);
 assert(best && best.sel.length === 2 && best.odds > 2.2 && best.odds <= 3.0, 'coupon');
 console.log(couponMessage('Coupon du jour', best, 'https://exemple.app'));
 // Pari simple quand aucune paire n'est possible
-const solo = bestCoupon([mk('5_o25', 5, 'o25', 0.62, 0.55, 2.0)]);
+const solo = bestCoupon([mk('5_o25', 5, 'o25', 0.68, 0.58, 2.0)]);
 assert(solo && solo.type === 'simple' && solo.sel.length === 1, 'pari simple');
 assert.strictEqual(oi.o25.best, null);
+// Calibration : le modèle trop optimiste est ramené aux taux observés
+assert(Math.abs(calibrate('btts', 0.72, { btts: 0.72 }) - 0.607) < 0.01, 'calib btts');
+assert(calibrate('u35', 0.87, {}) < 0.80, 'calib u35');
+assert(Math.abs(calibrate('btts_no', 0.28, { btts: 0.72 }) - 0.393) < 0.01, 'calib btts_no');
 console.log('\nTous les tests passent ✅');
