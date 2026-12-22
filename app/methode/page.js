@@ -1,9 +1,9 @@
 const STEPS = [
-  ['Marchés', '« Les deux équipes marquent – Oui » (cote 1,55–2,10) et « moins de 3,5 buts » (cote 1,35–2,40).'],
-  ['Notre modèle', 'Buts attendus calculés à partir des moyennes domicile/extérieur des deux équipes (loi de Poisson). Il faut au moins 65 %.'],
+  ['Marchés', 'Les 2 équipes marquent (oui/non), moins de 3,5, moins de 2,5 et plus de 2,5 buts, chacun avec sa plage de cotes.'],
+  ['Notre modèle', 'Buts attendus calculés à partir des moyennes domicile/extérieur des deux équipes (loi de Poisson). Il faut au moins 65 % (55 % si la cote dépasse 1,90).'],
   ['Le marché', 'Probabilité moyenne des bookmakers, sans leur marge. Notre modèle et le marché ne doivent pas s’écarter de plus de 15 points.'],
   ['Value', 'La moyenne des deux doit dépasser d’au moins 5 points la probabilité supposée par la meilleure cote (1 ÷ cote).'],
-  ['Coupon', '2 matchs, cote totale 2,2 à 3,0. Si rien ne passe : pas de coupon.'],
+  ['Coupon', '2 matchs, cote totale 2,2 à 3,0. Sinon, un pari simple (cote 1,70–2,40, value +7 minimum). Si rien ne passe : pas de coupon.'],
   ['Mise', '2 % de la bankroll actuelle. Pause si elle baisse de 20 %. On ne juge qu’après 30 coupons.'],
 ];
 

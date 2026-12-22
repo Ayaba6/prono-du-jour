@@ -15,7 +15,8 @@ const resultOf = {};
 for (const c of past) {
   const s = scores[c.fixture_id];
   if (!s || s.home === null) continue;
-  const win = c.market === 'btts' ? s.home > 0 && s.away > 0 : s.home + s.away <= 3;
+  const t = s.home + s.away, both = s.home > 0 && s.away > 0;
+  const win = { btts: both, btts_no: !both, u35: t <= 3, u25: t <= 2, o25: t >= 3 }[c.market];
   resultOf[c.id] = win ? 'Oui' : 'Non';
   await sbPatch('candidates', c.id, { result: resultOf[c.id], score: `${s.home}-${s.away}` });
 }

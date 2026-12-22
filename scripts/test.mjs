@@ -8,7 +8,7 @@ const xg = expectedGoals({ teams: {
   away: { league: { goals: { for: { average: { away: '1.4' } }, against: { average: { away: '1.6' } } } } } } });
 assert(Math.abs(xg.lh - 1.7) < 1e-9 && Math.abs(xg.la - 1.3) < 1e-9);
 const p = modelProbs(xg);
-assert(p.btts > 0.5 && p.btts < 0.65 && p.u35 > 0.6, 'probas ' + JSON.stringify(p));
+assert(p.btts > 0.5 && p.btts < 0.65 && p.u35 > 0.6 && Math.abs(p.o25 + p.u25 - 1) < 1e-9, 'probas ' + JSON.stringify(p));
 
 const oi = oddsInfo([{ bookmakers: [
   { name: 'A', bets: [{ id: 8, name: 'Both Teams Score', values: [{ value: 'Yes', odd: '1.70' }, { value: 'No', odd: '2.10' }] },
@@ -23,7 +23,7 @@ const mk = (id, fx, market, pm, pk, odd) => {
     home: 'H' + fx, away: 'A' + fx, league: 'L', kickoff: '2026-12-22T18:00:00Z' };
   [c.decision, c.reason] = decide(c); return c;
 };
-const cs = [mk('1_btts', 1, 'btts', 0.72, 0.62, 1.75), mk('2_u35', 2, 'u35', 0.80, 0.70, 1.62), mk('3_btts', 3, 'btts', 0.60, 0.58, 1.9), mk('4_u35', 4, 'u35', 0.9, 0.6, 1.5)];
+const cs = [mk('1_btts', 1, 'btts', 0.72, 0.62, 1.75), mk('2_u35', 2, 'u35', 0.80, 0.70, 1.62), mk('3_btts', 3, 'btts', 0.60, 0.58, 1.6), mk('4_u35', 4, 'u35', 0.9, 0.6, 1.5)];
 assert.strictEqual(cs[0].decision, 'Retenu', cs[0].reason);
 assert.strictEqual(cs[1].decision, 'Retenu', cs[1].reason);
 assert.strictEqual(cs[2].decision, 'Écarté');
@@ -31,4 +31,8 @@ assert.strictEqual(cs[3].decision, 'Écarté', 'désaccord');
 const best = bestCoupon(cs);
 assert(best && best.sel.length === 2 && best.odds > 2.2 && best.odds <= 3.0, 'coupon');
 console.log(couponMessage('Coupon du jour', best, 'https://exemple.app'));
+// Pari simple quand aucune paire n'est possible
+const solo = bestCoupon([mk('5_o25', 5, 'o25', 0.62, 0.55, 2.0)]);
+assert(solo && solo.type === 'simple' && solo.sel.length === 1, 'pari simple');
+assert.strictEqual(oi.o25.best, null);
 console.log('\nTous les tests passent ✅');

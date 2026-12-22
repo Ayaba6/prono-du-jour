@@ -86,24 +86,32 @@ export function expectedGoals(pred) {
   return { lh, la };
 }
 export function modelProbs({ lh, la }) {
+  const btts = (1 - Math.exp(-lh)) * (1 - Math.exp(-la));
   return {
-    btts: (1 - Math.exp(-lh)) * (1 - Math.exp(-la)),
+    btts, btts_no: 1 - btts,
     u35: pUnderOrEqual(3, lh + la),
+    u25: pUnderOrEqual(2, lh + la),
+    o25: 1 - pUnderOrEqual(2, lh + la),
   };
 }
 
 // ---------- Cotes : meilleure cote + probabilité « marché » sans marge ----------
 export function oddsInfo(oddsResp) {
-  const out = { btts: { best: null, bk: null, fair: [] }, u35: { best: null, bk: null, fair: [] } };
-  for (const item of oddsResp) for (const bk of item.bookmakers || []) for (const bet of bk.bets || []) {
-    const vals = Object.fromEntries((bet.values || []).map(v => [String(v.value), num(v.odd)]));
-    let mk, yes, no;
-    if (bet.id === 8 || /both teams score/i.test(bet.name)) { mk = 'btts'; yes = vals.Yes; no = vals.No; }
-    else if (bet.id === 5 || /goals over\/under/i.test(bet.name)) { mk = 'u35'; yes = vals['Under 3.5']; no = vals['Over 3.5']; }
-    else continue;
-    if (!yes) continue;
-    if (!out[mk].best || yes > out[mk].best) { out[mk].best = yes; out[mk].bk = bk.name; }
+  const out = Object.fromEntries(Object.keys(MARKETS).map(k => [k, { best: null, bk: null, fair: [] }]));
+  const add = (mk, yes, no, bk) => {
+    if (!out[mk] || !yes) return;
+    if (!out[mk].best || yes > out[mk].best) { out[mk].best = yes; out[mk].bk = bk; }
     if (no) out[mk].fair.push((1 / yes) / (1 / yes + 1 / no));
+  };
+  for (const item of oddsResp) for (const bk of item.bookmakers || []) for (const bet of bk.bets || []) {
+    const v = Object.fromEntries((bet.values || []).map(x => [String(x.value), num(x.odd)]));
+    if (bet.id === 8 || /both teams score/i.test(bet.name)) {
+      add('btts', v.Yes, v.No, bk.name); add('btts_no', v.No, v.Yes, bk.name);
+    } else if (bet.id === 5 || /goals over\/under/i.test(bet.name)) {
+      add('u35', v['Under 3.5'], v['Over 3.5'], bk.name);
+      add('u25', v['Under 2.5'], v['Over 2.5'], bk.name);
+      add('o25', v['Over 2.5'], v['Under 2.5'], bk.name);
+    }
   }
   for (const mk of Object.keys(out)) {
     const f = out[mk].fair;
@@ -119,7 +127,8 @@ export function decide(c) {
   const pct = x => Math.round(x * 100) + ' %';
   if (!c.best_odd) return ['Écarté', 'Pas de cote disponible.'];
   if (c.best_odd < m.minOdd || c.best_odd > m.maxOdd) return ['Écarté', `Cote ${c.best_odd} hors plage (${m.minOdd}–${m.maxOdd}).`];
-  if (c.p_model < RULES.minModel) return ['Écarté', `Notre modèle sous 65 % (${pct(c.p_model)}).`];
+  if (c.p_model < RULES.minModel && c.best_odd < 1.9) return ['Écarté', `Notre modèle sous 65 % (${pct(c.p_model)}).`];
+  if (c.p_model < 0.55) return ['Écarté', `Notre modèle sous 55 % (${pct(c.p_model)}).`];
   if (c.p_market !== null && Math.abs(c.p_model - c.p_market) > RULES.maxGap) return ['Écarté', `Désaccord modèle ${pct(c.p_model)} / marché ${pct(c.p_market)}.`];
   if (c.value < RULES.minValue) return ['Écarté', `Value insuffisante (${c.value >= 0 ? '+' : ''}${Math.round(c.value * 100)} points).`];
   return ['Retenu', `Modèle ${pct(c.p_model)}, marché ${c.p_market !== null ? pct(c.p_market) : '–'}, meilleure cote ${c.best_odd} (${c.bookmaker}) : value +${Math.round(c.value * 100)} points.`];
@@ -138,7 +147,11 @@ export function bestCoupon(cands) {
     if (prob <= 1 / odds) continue;
     if (!best || ev > best.ev) best = { sel: [a, b], odds, prob, ev };
   }
-  return best;
+  if (best) return { ...best, type: 'combiné' };
+  // Aucune paire : meilleur pari simple, avec des exigences plus strictes
+  const singles = ok.filter(c => c.best_odd >= RULES.singleMin && c.best_odd <= RULES.singleMax && c.value >= RULES.singleMinValue && (c.p_market === null || c.p_market >= 1 / c.best_odd));
+  singles.sort((x, y) => y.p_avg * y.best_odd - x.p_avg * x.best_odd);
+  return singles[0] ? { sel: [singles[0]], odds: singles[0].best_odd, prob: singles[0].p_avg, ev: singles[0].p_avg * singles[0].best_odd, type: 'simple' } : null;
 }
 
 export function selectionOf(c) {
@@ -156,7 +169,7 @@ export function couponMessage(title, coupon, appUrl) {
     const s = selectionOf(c);
     return `• ${s.heure} ${s.match} — ${s.marche}\n  cote ${s.cote} (${s.bookmaker}), minimum ${s.coteMin}`;
   });
-  return `${title} — cote ≈ ${coupon.odds.toFixed(2)}, chances ≈ ${Math.round(coupon.prob * 100)} %\n${lines.join('\n')}\nVérifie les cotes chez ton bookmaker. Mise : 2 % de ta bankroll.${appUrl ? '\n' + appUrl : ''}\nAucun pronostic n'est garanti.`;
+  return `${title}${coupon.type === 'simple' ? ' (pari simple)' : ''} — cote ≈ ${coupon.odds.toFixed(2)}, chances ≈ ${Math.round(coupon.prob * 100)} %\n${lines.join('\n')}\nVérifie les cotes chez ton bookmaker. Mise : 2 % de ta bankroll.${appUrl ? '\n' + appUrl : ''}\nAucun pronostic n'est garanti.`;
 }
 
 export { LEAGUES, MARKETS, RULES };

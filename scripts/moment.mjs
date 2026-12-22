@@ -16,7 +16,7 @@ await sbUpsert('coupons', [{
   status: coupon ? 'jouer' : 'rien', odds: coupon ? +coupon.odds.toFixed(2) : null, prob: coupon ? +coupon.prob.toFixed(3) : null,
   stake: RULES.stake, selections: coupon ? coupon.sel.map(selectionOf) : [],
   candidate_ids: coupon ? coupon.sel.map(c => c.id) : [],
-  note: coupon ? 'Matchs restants de la journée.' : 'Rien qui passe la méthode pour le reste de la journée.',
+  note: coupon ? (coupon.type === 'simple' ? 'Pari simple sur un match restant.' : 'Matchs restants de la journée.') : 'Rien qui passe la méthode pour le reste de la journée.',
   result: coupon ? 'En attente' : null,
 }]);
 

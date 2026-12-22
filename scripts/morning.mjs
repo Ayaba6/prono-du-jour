@@ -1,7 +1,7 @@
 // Passage du matin : récupère les matchs du jour, calcule les candidats et le coupon du jour.
 import {
   api, apiCalls, sbUpsert, telegram, localDate, localHour, expectedGoals, modelProbs, oddsInfo,
-  decide, bestCoupon, selectionOf, couponMessage, LEAGUES, RULES,
+  decide, bestCoupon, selectionOf, couponMessage, LEAGUES, RULES, MARKETS,
 } from './lib.mjs';
 
 const today = localDate();
@@ -20,12 +20,14 @@ const cands = [];
 for (const f of upcoming) {
   const id = f.fixture.id;
   let pred, odds;
+  // Cotes d'abord : sans cotes, inutile de dépenser un appel « predictions »
+  try { odds = await api('odds', { fixture: id }); } catch (e) { console.error(e.message); continue; }
+  if (!odds.length) continue;
   try { [pred] = await api('predictions', { fixture: id }); } catch (e) { console.error(e.message); continue; }
-  try { odds = await api('odds', { fixture: id }); } catch (e) { console.error(e.message); odds = []; }
   const xg = expectedGoals(pred);
   if (!xg) continue;
   const probs = modelProbs(xg), oi = oddsInfo(odds);
-  for (const market of ['btts', 'u35']) {
+  for (const market of Object.keys(MARKETS)) {
     const p_model = probs[market], p_market = oi[market].market, best_odd = oi[market].best;
     const p_avg = p_market !== null ? (p_model + p_market) / 2 : p_model;
     const c = {
@@ -48,7 +50,7 @@ await sbUpsert('coupons', [{
   status: coupon ? 'jouer' : 'rien', odds: coupon ? +coupon.odds.toFixed(2) : null, prob: coupon ? +coupon.prob.toFixed(3) : null,
   stake: RULES.stake, selections: coupon ? coupon.sel.map(selectionOf) : [],
   candidate_ids: coupon ? coupon.sel.map(c => c.id) : [],
-  note: coupon ? `${cands.filter(c => c.decision === 'Retenu').length} sélections passent la méthode.` : 'Aucun match ne passe la méthode.',
+  note: coupon ? (coupon.type === 'simple' ? 'Pari simple : aucune paire ne passe, une seule sélection très solide.' : `${cands.filter(c => c.decision === 'Retenu').length} sélections passent la méthode.`) : 'Aucun match ne passe la méthode.',
   result: coupon ? 'En attente' : null,
 }]);
 
